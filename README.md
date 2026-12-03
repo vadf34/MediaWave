@@ -11,6 +11,8 @@ Download videos and audio from YouTube, TikTok, Instagram, and 1,800+ other site
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-purple?logo=kotlin)
 [![Download APK](https://img.shields.io/badge/Download-APK-green?style=flat&logo=android)](https://github.com/vadf34/MediaWave/releases/latest)
 
+**🌍 English · [Українська](README.uk.md) · [Русский](README.ru.md)**
+
 </div>
 
 ---
