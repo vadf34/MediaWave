@@ -5,6 +5,10 @@
 -dontwarn com.yausername.**
 -dontwarn com.arthenica.**
 
+# Jackson (pulled in by yt-dlp) references desktop-only JavaBeans classes.
+-dontwarn java.beans.**
+-dontwarn java.awt.**
+
 -keep class dagger.hilt.** { *; }
 -keep @dagger.hilt.android.HiltAndroidApp class * { *; }
 -keep @dagger.hilt.android.AndroidEntryPoint class * { *; }
