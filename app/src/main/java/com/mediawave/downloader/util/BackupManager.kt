@@ -48,9 +48,9 @@ class BackupManager @Inject constructor(
 
     suspend fun exportToFile(uri: Uri) {
         val backupJson = createBackup()
-        context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-            outputStream.write(backupJson.toByteArray())
-        }
+        val outputStream = context.contentResolver.openOutputStream(uri)
+            ?: error("Cannot open the selected file for writing")
+        outputStream.use { it.write(backupJson.toByteArray()) }
     }
 
     suspend fun importFromFile(uri: Uri): Boolean {
@@ -76,6 +76,9 @@ class BackupManager @Inject constructor(
             prefs.setAutoPaste(backup.settings.autoPaste)
             prefs.setAskQuality(backup.settings.askQuality)
             prefs.setLanguage(backup.settings.language)
+            // MainActivity reads the locale from plain SharedPreferences before
+            // Hilt is ready, so keep both stores in sync.
+            LocaleHelper.saveLang(context, backup.settings.language)
 
             true
         } catch (e: Exception) {

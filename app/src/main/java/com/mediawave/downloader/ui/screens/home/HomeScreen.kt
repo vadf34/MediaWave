@@ -46,6 +46,10 @@ fun HomeScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
     val snackbarHostState = remember { SnackbarHostState() }
 
+    LaunchedEffect(Unit) {
+        viewModel.autoPasteOnLaunch()
+    }
+
     LaunchedEffect(uiState.snackbarMessage) {
         uiState.snackbarMessage?.let { msg ->
             snackbarHostState.showSnackbar(message = msg, duration = SnackbarDuration.Short)
@@ -75,11 +79,22 @@ fun HomeScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .size(300.dp)
-                    .offset((-50).dp, (-50).dp)
-                    .alpha(glowAlpha * 0.15f)
+                    .size(320.dp)
+                    .offset((-70).dp, (-80).dp)
+                    .alpha(glowAlpha * 0.18f)
                     .background(
                         brush = Brush.radialGradient(colors = listOf(Accent, Color.Transparent)),
+                        shape = CircleShape,
+                    ),
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(260.dp)
+                    .offset(80.dp, 80.dp)
+                    .alpha(glowAlpha * 0.10f)
+                    .background(
+                        brush = Brush.radialGradient(colors = listOf(AccentCyan, Color.Transparent)),
                         shape = CircleShape,
                     ),
             )
@@ -91,7 +106,6 @@ fun HomeScreen(
                     .navigationBarsPadding(),
             ) {
                 HomeTopBar(
-                    ytdlpVersion = uiState.ytdlpVersion,
                     onSettingsClick = onSettingsClick,
                 )
 
@@ -124,7 +138,7 @@ fun HomeScreen(
                     )
 
                     DownloadButton(
-                        isDownloading = false, // Always allow clicking if URL is entered
+                        enabled = uiState.urlInput.isNotBlank(),
                         onClick = {
                             keyboardController?.hide()
                             viewModel.quickDownload()
@@ -156,33 +170,52 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeTopBar(ytdlpVersion: String, onSettingsClick: () -> Unit) {
+private fun HomeTopBar(onSettingsClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column {
-            Text(
-                text = "MediaWave",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-            Text(
-                text = "TikTok · Instagram · YouTube · 1800+",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(AccentGradient),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Filled.GraphicEq,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Column {
+                Text(
+                    text = "MediaWave",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Text(
+                    text = stringResource(R.string.home_tagline),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         IconButton(
             onClick = onSettingsClick,
             modifier = Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f)),
         ) {
             Icon(
                 imageVector = Icons.Outlined.Settings,
@@ -196,20 +229,25 @@ private fun HomeTopBar(ytdlpVersion: String, onSettingsClick: () -> Unit) {
 @Composable
 private fun YtdlpStatusBadge(version: String) {
     Surface(
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(text = "⚡", fontSize = 14.sp)
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(SuccessColor, CircleShape),
+            )
             Text(
                 text = stringResource(R.string.ytdlp_active),
                 style = MaterialTheme.typography.bodySmall,
-                color = Accent,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Medium,
             )
             Spacer(Modifier.weight(1f))
@@ -240,9 +278,12 @@ private fun CookieStatusBadge(
         // match a profile stored as "www.tiktok.com" or "tiktok.com".
         fun rootDomain(raw: String) = DownloadRepository.rootDomainOf(raw)
 
-        // Prefer an active profile that matches, fall back to any matching profile
-        cookies.firstOrNull { it.isActive && rootDomain(it.url).let { r -> r.isNotEmpty() && url.contains(r, ignoreCase = true) } }
-            ?: cookies.firstOrNull { rootDomain(it.url).let { r -> r.isNotEmpty() && url.contains(r, ignoreCase = true) } }
+        // Only active profiles are actually used for downloads.
+        cookies.firstOrNull {
+            it.isActive && rootDomain(it.url).let { root ->
+                root.isNotEmpty() && url.contains(root, ignoreCase = true)
+            }
+        }
     }
 
     AnimatedVisibility(
@@ -306,15 +347,25 @@ private fun UrlInputCard(
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, Accent.copy(alpha = 0.22f)),
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(8.dp, RoundedCornerShape(20.dp)),
+            .shadow(14.dp, RoundedCornerShape(24.dp), ambientColor = Accent.copy(alpha = 0.25f)),
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Outlined.Link, null, tint = Accent, modifier = Modifier.size(18.dp))
+                Text(
+                    text = stringResource(R.string.paste_url_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
             OutlinedTextField(
                 value = url,
                 onValueChange = onUrlChange,
@@ -378,21 +429,31 @@ private fun UrlInputCard(
 }
 
 @Composable
-private fun DownloadButton(isDownloading: Boolean, onClick: () -> Unit) {
+private fun DownloadButton(enabled: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
     Button(
         onClick = onClick,
-        enabled = true, // Always enabled
+        enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp),
-        shape = RoundedCornerShape(16.dp),
+            .height(58.dp)
+            .then(
+                if (enabled) {
+                    Modifier.background(AccentGradient, shape)
+                } else {
+                    Modifier.background(MaterialTheme.colorScheme.surfaceVariant, shape)
+                }
+            ),
+        shape = shape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = Accent,
+            containerColor = Color.Transparent,
             contentColor = Color.White,
+            disabledContainerColor = Color.Transparent,
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 8.dp),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = if (enabled) 10.dp else 0.dp),
     ) {
-        Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(20.dp))
+        Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(21.dp))
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.download).uppercase(), fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
     }
@@ -478,18 +539,27 @@ private fun ActiveDownloadCard(
 
 @Composable
 private fun InfoRow() {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = stringResource(R.string.files_saved_to),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = "🎬 ${stringResource(R.string.video_folder)}\n🎵 ${stringResource(R.string.audio_folder)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            lineHeight = 20.sp,
-        )
+    Surface(
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.files_saved_to),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "🎬 ${stringResource(R.string.video_folder)}\n🎵 ${stringResource(R.string.audio_folder)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                lineHeight = 20.sp,
+            )
+        }
     }
 }
 

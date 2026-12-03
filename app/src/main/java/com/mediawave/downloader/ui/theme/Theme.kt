@@ -6,8 +6,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -24,22 +24,27 @@ val Purple80 = Color(0xFFB3AFFF)
 val Purple90 = Color(0xFFD9D7FF)
 val Purple95 = Color(0xFFECEBFF)
 
-val Accent = Color(0xFF6C63FF)
-val AccentLight = Color(0xFF8880FF)
-val AccentDark = Color(0xFF4A43CF)
+val Accent = Color(0xFF7C5CFF)
+val AccentLight = Color(0xFF9D8CFF)
+val AccentDark = Color(0xFF5B3FE0)
+val AccentCyan = Color(0xFF4CC9F0)
 
-val DarkBg = Color(0xFF0D0D1A)
-val DarkSurface = Color(0xFF16162A)
-val DarkSurfaceVariant = Color(0xFF1E1E3A)
-val DarkCard = Color(0xFF1A1A2E)
-val DarkOutline = Color(0xFF2D2D50)
+val AccentGradient = Brush.linearGradient(
+    colors = listOf(Accent, AccentCyan),
+)
 
-val TextPrimary = Color(0xFFE8E8FF)
-val TextSecondary = Color(0xFF9999CC)
-val TextTertiary = Color(0xFF5C5C8A)
+val DarkBg = Color(0xFF080812)
+val DarkSurface = Color(0xFF121224)
+val DarkSurfaceVariant = Color(0xFF1B1B32)
+val DarkCard = Color(0xFF17172B)
+val DarkOutline = Color(0xFF2B2B4A)
 
-val ErrorColor = Color(0xFFFF6B6B)
-val SuccessColor = Color(0xFF6BFF9E)
+val TextPrimary = Color(0xFFF0EFFF)
+val TextSecondary = Color(0xFFA4A2C8)
+val TextTertiary = Color(0xFF6E6C96)
+
+val ErrorColor = Color(0xFFFF6B7A)
+val SuccessColor = Color(0xFF4ADE80)
 val WarningColor = Color(0xFFFFD166)
 
 private val DarkColorScheme = darkColorScheme(
@@ -47,8 +52,8 @@ private val DarkColorScheme = darkColorScheme(
     onPrimary = Color.White,
     primaryContainer = Purple30,
     onPrimaryContainer = Purple90,
-    secondary = Purple70,
-    onSecondary = Color.White,
+    secondary = AccentCyan,
+    onSecondary = Color(0xFF00131A),
     secondaryContainer = Purple20,
     onSecondaryContainer = Purple80,
     tertiary = AccentLight,
@@ -71,19 +76,20 @@ private val LightColorScheme = lightColorScheme(
     onPrimary = Color.White,
     primaryContainer = Purple90,
     onPrimaryContainer = Purple20,
-    secondary = Purple50,
+    secondary = Color(0xFF007A99),
     onSecondary = Color.White,
-    secondaryContainer = Purple95,
-    onSecondaryContainer = Purple20,
+    secondaryContainer = Color(0xFFD6F4FF),
+    onSecondaryContainer = Color(0xFF003544),
     tertiary = AccentDark,
     onTertiary = Color.White,
-    background = Color(0xFFF5F5FF),
+    background = Color(0xFFF7F6FF),
     onBackground = Color(0xFF1A1A35),
     surface = Color.White,
     onSurface = Color(0xFF1A1A35),
     surfaceVariant = Color(0xFFECEBFF),
     onSurfaceVariant = Color(0xFF4A4870),
     outline = Color(0xFFB8B6D9),
+    outlineVariant = Color(0xFFDDDCF0),
     error = Color(0xFFB00020),
     onError = Color.White,
 )

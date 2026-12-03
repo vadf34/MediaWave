@@ -40,6 +40,8 @@ class HomeViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    private var didAutoPaste = false
+
     val activeDownloads = downloadManager.activeDownloads
     val downloads = repository.allDownloads
     val cookies = repository.allCookies
@@ -69,6 +71,17 @@ class HomeViewModel @Inject constructor(
         _uiState.update { it.copy(urlInput = url) }
     }
 
+    /** Called once when Home is shown: honours the "Auto paste" setting. */
+    fun autoPasteOnLaunch() {
+        if (didAutoPaste) return
+        didAutoPaste = true
+        viewModelScope.launch {
+            if (prefs.autoPasteFlow.first() && _uiState.value.urlInput.isBlank()) {
+                pasteFromClipboard()
+            }
+        }
+    }
+
     fun pasteFromClipboard() {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = clipboard.primaryClip?.getItemAt(0)?.text?.toString() ?: return
@@ -88,7 +101,7 @@ class HomeViewModel @Inject constructor(
         // Prevent starting the same URL if it's already downloading
         val isAlreadyDownloading = activeDownloads.value.values.any { it.url == url }
         if (isAlreadyDownloading) {
-            _uiState.update { it.copy(snackbarMessage = "⚠️ Це посилання вже завантажується") }
+            _uiState.update { it.copy(snackbarMessage = context.getString(R.string.msg_link_already_downloading)) }
             return
         }
         
@@ -145,12 +158,10 @@ class HomeViewModel @Inject constructor(
                         )
                     }
                     _uiState.update { it.copy(snackbarMessage = context.getString(R.string.msg_download_complete)) }
-                    if (downloadManager.activeDownloads.value.isEmpty()) DownloadService.stop(context)
                 },
                 onError = { error ->
                     viewModelScope.launch { repository.updateStatus(pendingRecordId, DownloadStatus.FAILED) }
-                    _uiState.update { it.copy(snackbarMessage = "❌ $error") }
-                    if (downloadManager.activeDownloads.value.isEmpty()) DownloadService.stop(context)
+                    _uiState.update { it.copy(snackbarMessage = context.getString(R.string.msg_error, error)) }
                 },
             )
         }
@@ -172,7 +183,7 @@ class HomeViewModel @Inject constructor(
                 // Duplicate check before start
                 val url = _uiState.value.urlInput.trim()
                 if (activeDownloads.value.values.any { it.url == url }) {
-                    _uiState.update { it.copy(snackbarMessage = "⚠️ Це посилання вже завантажується") }
+                    _uiState.update { it.copy(snackbarMessage = context.getString(R.string.msg_link_already_downloading)) }
                     return@launch
                 }
                 
@@ -183,7 +194,6 @@ class HomeViewModel @Inject constructor(
 
     fun cancelDownload(downloadId: String) {
         downloadManager.cancelDownload(downloadId)
-        if (downloadManager.activeDownloads.value.isEmpty()) DownloadService.stop(context)
     }
 
     fun deleteDownload(record: DownloadRecord) {

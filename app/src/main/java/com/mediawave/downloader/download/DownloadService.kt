@@ -21,10 +21,14 @@ import com.mediawave.downloader.data.repository.UserPreferences
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -40,6 +44,8 @@ class DownloadService : Service() {
     lateinit var prefs: UserPreferences
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var monitorJob: Job? = null
+    private val pendingOperations = AtomicInteger(0)
 
     companion object {
         const val CHANNEL_ID = "mediawave_downloads"
@@ -75,23 +81,60 @@ class DownloadService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
+        if (intent == null) {
             stopSelf()
             return START_NOT_STICKY
         }
 
-        val sharedUrl = intent?.getStringExtra(EXTRA_URL)
-
-        if (sharedUrl != null) {
-            // Share-режим: показуємо нотифікацію і відразу качаємо у фоні
-            startForeground(NOTIFICATION_ID, buildNotification("Починаємо завантаження..."))
-            startBackgroundDownload(sharedUrl)
-        } else {
-            // Звичайний режим: сервіс запущений з HomeViewModel
-            startForeground(NOTIFICATION_ID, buildNotification("Починаємо завантаження..."))
+        if (intent.action == ACTION_STOP) {
+            downloadManager.activeDownloads.value.keys.forEach { downloadManager.cancelDownload(it) }
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
         }
 
-        return START_STICKY
+        val sharedUrl = intent.getStringExtra(EXTRA_URL)
+
+        startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.notification_starting)))
+        startMonitoringDownloads()
+        if (sharedUrl != null) {
+            startBackgroundDownload(sharedUrl)
+        }
+
+        return START_NOT_STICKY
+    }
+
+    /**
+     * Keeps the foreground notification in sync with DownloadManager and stops the
+     * service once the queue has been idle for a moment.
+     */
+    private fun startMonitoringDownloads() {
+        monitorJob?.cancel()
+        monitorJob = serviceScope.launch {
+            var sawActiveDownload = false
+            var lastActiveAt = System.currentTimeMillis()
+            while (isActive) {
+                val current = downloadManager.activeDownloads.value.values.firstOrNull()
+                if (current != null) {
+                    sawActiveDownload = true
+                    lastActiveAt = System.currentTimeMillis()
+                    updateNotification(
+                        title = current.title,
+                        progress = (current.progress * 100).toInt(),
+                        speed = current.speed,
+                    )
+                } else {
+                    val idleFor = System.currentTimeMillis() - lastActiveAt
+                    val idleLimit = if (sawActiveDownload) 3_000L else 30_000L
+                    if (idleFor > idleLimit && pendingOperations.get() == 0) {
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                        break
+                    }
+                }
+                delay(500L)
+            }
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -102,6 +145,7 @@ class DownloadService : Service() {
     }
 
     private fun startBackgroundDownload(url: String) {
+        pendingOperations.incrementAndGet()
         serviceScope.launch {
             try {
                 val qualityStr = prefs.qualityFlow.first()
@@ -126,31 +170,36 @@ class DownloadService : Service() {
                         )
                     },
                     onComplete = { filePath, title, author, thumbnail, extractor ->
+                        pendingOperations.incrementAndGet()
                         serviceScope.launch {
-                            repository.insertDownload(
-                                DownloadRecord(
-                                    title = title.ifBlank { url.substringAfterLast("/") },
-                                    author = author.ifBlank { "Unknown" },
-                                    sourceUrl = url,
-                                    thumbnailUrl = thumbnail,
-                                    filePath = filePath,
-                                    quality = quality.label,
-                                    extractor = extractor,
-                                    status = DownloadStatus.COMPLETED,
+                            try {
+                                repository.insertDownload(
+                                    DownloadRecord(
+                                        title = title.ifBlank { url.substringAfterLast("/") },
+                                        author = author.ifBlank { "Unknown" },
+                                        sourceUrl = url,
+                                        thumbnailUrl = thumbnail,
+                                        filePath = filePath,
+                                        fileSize = java.io.File(filePath).length(),
+                                        quality = quality.label,
+                                        extractor = extractor,
+                                        status = DownloadStatus.COMPLETED,
+                                    )
                                 )
-                            )
-                            notifyDownloadComplete(title.ifBlank { url.substringAfterLast("/") })
-                            stopSelf()
+                                notifyDownloadComplete(title.ifBlank { url.substringAfterLast("/") })
+                            } finally {
+                                pendingOperations.decrementAndGet()
+                            }
                         }
                     },
                     onError = { error ->
                         notifyDownloadError(error)
-                        stopSelf()
                     },
                 )
             } catch (e: Exception) {
                 notifyDownloadError(e.message ?: getString(R.string.download_failed))
-                stopSelf()
+            } finally {
+                pendingOperations.decrementAndGet()
             }
         }
     }
@@ -221,10 +270,10 @@ class DownloadService : Service() {
 
         val completeChannel = NotificationChannel(
             CHANNEL_ID_COMPLETE,
-            "Завершення завантаження",
+            getString(R.string.notification_complete_channel),
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
-            description = "Сповіщення про завершення або помилку завантаження"
+            description = getString(R.string.notification_complete_desc)
         }
 
         manager.createNotificationChannel(progressChannel)
@@ -269,7 +318,7 @@ class DownloadService : Service() {
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setProgress(100, progress, progress == 0)
             .setContentIntent(pendingIntent)
-            .addAction(android.R.drawable.ic_delete, "Скасувати", stopPendingIntent)
+            .addAction(android.R.drawable.ic_delete, getString(R.string.cancel_download), stopPendingIntent)
             .setOngoing(true)
             .setSilent(true)
             .build()

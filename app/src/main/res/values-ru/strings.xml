@@ -5,7 +5,9 @@
     <string name="history">История</string>
     <string name="settings">Настройки</string>
     <string name="cookies">Cookies</string>
+    <string name="home_tagline">Скачивай · Смотри · Слушай</string>
     <string name="paste_url">Вставьте ссылку...</string>
+    <string name="paste_url_label">Вставьте ссылку</string>
     <string name="download">Скачать</string>
     <string name="paste">Вставить</string>
     <string name="clear">Очистить</string>
@@ -13,6 +15,17 @@
     <string name="download_complete">Загрузка завершена</string>
     <string name="download_failed">Ошибка загрузки</string>
     <string name="no_history">Загрузок пока нет</string>
+    <string name="library_subtitle">Все загрузки в одном месте</string>
+    <string name="filter_all">Все</string>
+    <string name="filter_video">Видео</string>
+    <string name="filter_audio">Аудио</string>
+    <string name="audio">Аудио</string>
+    <string name="play">Воспроизвести</string>
+    <string name="pause">Пауза</string>
+    <string name="play_in_app">Воспроизвести в MediaWave</string>
+    <string name="open_with">Открыть в другом приложении</string>
+    <string name="no_filter_results">Здесь пока ничего нет</string>
+    <string name="no_filter_results_desc">Попробуйте другой фильтр или скачайте что-нибудь новое.</string>
     <string name="copy_link">Копировать ссылку</string>
     <string name="share">Поделиться</string>
     <string name="delete">Удалить</string>
@@ -64,6 +77,7 @@
     <string name="cookie_active_for_url">🍪 Cookie: %s</string>
     <string name="cookie_none_for_url">Нет cookie профиля для этого сайта</string>
     <string name="cookie_none_added">Профили cookie отсутствуют</string>
+    <string name="cookie_none_added_desc">Нажмите «Управлять», чтобы добавить профиль</string>
     <string name="cookie_add_desc">Добавьте профиль для загрузки приватного контента</string>
     <string name="profile_name">Название профиля</string>
     <string name="profile_name_hint">напр. YouTube, Instagram</string>
@@ -79,6 +93,26 @@
     <string name="status_downloading">Загрузка…</string>
     <string name="time_min">мин</string>
     <string name="time_sec">сек</string>
+
+    <!-- Встроенный плеер -->
+    <string name="now_playing">Сейчас играет</string>
+    <string name="back">Назад</string>
+    <string name="previous">Предыдущий</string>
+    <string name="next">Следующий</string>
+    <string name="rewind_10">Назад на 10 секунд</string>
+    <string name="forward_10">Вперёд на 10 секунд</string>
+    <string name="playlist">Плейлист</string>
+    <string name="queue_count">%d в очереди</string>
+    <string name="unknown_artist">Неизвестный автор</string>
+    <string name="playback_error">Не удалось воспроизвести этот файл.</string>
+    <string name="no_playable_files">Нет файлов для воспроизведения</string>
+    <string name="no_playable_files_desc">Сначала скачайте видео или аудио.</string>
+
+    <!-- Уведомления -->
+    <string name="notification_starting">Начинаем загрузку…</string>
+    <string name="notification_complete_channel">Завершение загрузки</string>
+    <string name="notification_complete_desc">Уведомления о завершении или ошибке загрузки</string>
+    <string name="cancel_download">Отмена</string>
 
     <!-- Profile Parser -->
     <string name="profile_parser_title">Парсер профиля</string>
@@ -106,6 +140,12 @@
     <string name="profile_site_name_label">Название сайта</string>
     <string name="profile_site_domain_label">Домен</string>
     <string name="msg_download_complete">✅ Загрузка завершена!</string>
+    <string name="msg_link_already_downloading">⚠️ Эта ссылка уже загружается</string>
+    <string name="msg_error">❌ %s</string>
+    <string name="msg_found_media">✅ Найдено медиафайлов: %1$d</string>
+    <string name="msg_select_at_least_one">⚠️ Выберите хотя бы один файл</string>
+    <string name="msg_downloaded_count">✅ Загружено %1$d из %2$d файлов</string>
+    <string name="profile_parse_error">Не удалось разобрать этот профиль</string>
     <string name="msg_backup_saved">✅ Бекап сохранен</string>
     <string name="msg_backup_export_error">❌ Ошибка экспорта: %s</string>
     <string name="msg_backup_restored">✅ Данные восстановлены</string>

@@ -7,6 +7,7 @@ import android.os.Environment
 import android.webkit.MimeTypeMap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mediawave.downloader.R
 import com.mediawave.downloader.data.model.CookieProfile
 import com.mediawave.downloader.data.model.DownloadQuality
 import com.mediawave.downloader.data.model.DownloadRecord
@@ -230,12 +231,12 @@ class ProfileParserViewModel @Inject constructor(
                     it.copy(
                         parserState = ProfileParserState.DONE,
                         items = items,
-                        snackbarMessage = "✅ Знайдено ${items.size} медіафайлів",
+                        snackbarMessage = context.getString(R.string.msg_found_media, items.size),
                     )
                 }
             } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(parserState = ProfileParserState.ERROR, errorMessage = e.message ?: "Помилка парсингу")
+                    it.copy(parserState = ProfileParserState.ERROR, errorMessage = e.message ?: context.getString(R.string.profile_parse_error))
                 }
             }
         }
@@ -268,7 +269,7 @@ class ProfileParserViewModel @Inject constructor(
             try {
                 val json = JSONObject(line)
                 val id = json.optString("id", ""); if (id.isBlank()) continue
-                val title = json.optString("title", "").ifBlank { json.optString("fulltitle", "Без назви") }
+                val title = json.optString("title", "").ifBlank { json.optString("fulltitle", context.getString(R.string.no_title)) }
                 val entryUrl = json.optString("url", "").ifBlank {
                     json.optString("webpage_url", "").ifBlank { buildEntryUrl(url, platform, id) }
                 }
@@ -317,7 +318,7 @@ class ProfileParserViewModel @Inject constructor(
     fun downloadSelected(quality: DownloadQuality) {
         val state = _uiState.value
         val selected = state.items.filter { it.isSelected }
-        if (selected.isEmpty()) { _uiState.update { it.copy(snackbarMessage = "⚠️ Виберіть хоча б один файл") }; return }
+        if (selected.isEmpty()) { _uiState.update { it.copy(snackbarMessage = context.getString(R.string.msg_select_at_least_one)) }; return }
         val username = state.usernameDetected.ifBlank { "Unknown" }
         val platform = state.platformDetected.ifBlank { "Media" }
         _uiState.update { it.copy(isDownloading = true, downloadedCount = 0, totalToDownload = selected.size) }
@@ -329,7 +330,13 @@ class ProfileParserViewModel @Inject constructor(
                 updateItemStatus(item.id, ProfileItemDownloadStatus.DOWNLOADING, 0f)
                 try {
                     val outputDir = getProfileOutputDir(username, platform, quality)
-                    outputDir.mkdirs()
+                    if (!outputDir.exists() && !outputDir.mkdirs()) {
+                        updateItemStatus(item.id, ProfileItemDownloadStatus.FAILED, 0f)
+                        doneCount++
+                        _uiState.update { it.copy(downloadedCount = doneCount) }
+                        continue
+                    }
+                    var reportedPath = ""
                     val request = YoutubeDLRequest(item.url).apply {
                         when (quality) {
                             DownloadQuality.HD -> addOption("-f","bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best")
@@ -337,6 +344,7 @@ class ProfileParserViewModel @Inject constructor(
                             DownloadQuality.AUDIO_ONLY -> { addOption("-f","bestaudio/best"); addOption("-x"); addOption("--audio-format","mp3") }
                         }
                         addOption("-o","${outputDir.absolutePath}/%(title)s.%(ext)s")
+                        addOption("--print", "after_move:filepath")
                         if (quality != DownloadQuality.AUDIO_ONLY) addOption("--merge-output-format","mp4")
                         addOption("--add-metadata"); addOption("--no-warnings"); addOption("--no-playlist")
                         addOption("--downloader","aria2c"); addOption("--downloader-args","aria2c:-x 16 -s 16 -k 1M")
@@ -344,12 +352,16 @@ class ProfileParserViewModel @Inject constructor(
                             addOption("--cookies", createTempCookieFile(cookie.content).absolutePath)
                         }
                     }
-                    YoutubeDL.getInstance().execute(request, null) { p, _, _ ->
+                    YoutubeDL.getInstance().execute(request, null) { p, _, line ->
+                        if (line.trim().startsWith("/")) reportedPath = line.trim()
                         updateItemStatus(item.id, ProfileItemDownloadStatus.DOWNLOADING, p/100f)
                     }
-                    val file = outputDir.listFiles()
-                        ?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
-                        ?.maxByOrNull { it.lastModified() }
+                    val file = reportedPath
+                        .takeIf { it.isNotBlank() && File(it).isFile }
+                        ?.let(::File)
+                        ?: outputDir.listFiles()
+                            ?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
+                            ?.maxByOrNull { it.lastModified() }
                     if (file != null) {
                         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension)
                             ?: if (quality == DownloadQuality.AUDIO_ONLY) "audio/mpeg" else "video/mp4"
@@ -357,7 +369,8 @@ class ProfileParserViewModel @Inject constructor(
                         repository.insertDownload(DownloadRecord(
                             title = item.title.ifBlank { file.nameWithoutExtension }, author = username,
                             sourceUrl = item.url, thumbnailUrl = item.thumbnailUrl,
-                            filePath = file.absolutePath, quality = quality.label,
+                            filePath = file.absolutePath, fileSize = file.length(),
+                            quality = quality.label,
                             extractor = platform, status = DownloadStatus.COMPLETED,
                         ))
                         updateItemStatus(item.id, ProfileItemDownloadStatus.DONE, 1f)
@@ -369,7 +382,7 @@ class ProfileParserViewModel @Inject constructor(
                 }
             }
             val ok = _uiState.value.items.count { it.downloadStatus == ProfileItemDownloadStatus.DONE }
-            _uiState.update { it.copy(isDownloading = false, snackbarMessage = "✅ Завантажено $ok з ${selected.size} файлів") }
+            _uiState.update { it.copy(isDownloading = false, snackbarMessage = context.getString(R.string.msg_downloaded_count, ok, selected.size)) }
         }
     }
 
@@ -390,7 +403,8 @@ class ProfileParserViewModel @Inject constructor(
     }
 
     private fun createTempCookieFile(content: String): File {
-        val file = File(context.cacheDir, "cookies_${System.currentTimeMillis()}.txt")
+        // Reuse one file instead of leaving a new cookie file in cache after every item.
+        val file = File(context.cacheDir, "profile_cookies.txt")
         file.writeText(content)
         return file
     }

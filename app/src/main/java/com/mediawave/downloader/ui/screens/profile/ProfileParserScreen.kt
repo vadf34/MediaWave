@@ -58,18 +58,18 @@ fun ProfileParserScreen(
                     Text(
                         stringResource(R.string.profile_parser_title),
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.Default.ArrowBack, null, tint = TextSecondary)
+                        Icon(Icons.Default.ArrowBack, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
                 actions = {
                     if (uiState.parserState == ProfileParserState.DONE) {
                         IconButton(onClick = viewModel::clearInput) {
-                            Icon(Icons.Default.Refresh, null, tint = TextSecondary)
+                            Icon(Icons.Default.Refresh, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 },
@@ -137,7 +137,7 @@ fun ProfileParserScreen(
                         Text(
                             stringResource(R.string.profile_selected_count, filtered.count { it.isSelected }, filtered.size),
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         TextButton(
                             onClick = if (allSelected) viewModel::deselectAll else viewModel::selectAll,
@@ -213,11 +213,11 @@ fun ProfileParserScreen(
 @Composable
 private fun CookieStatusBadge(cookieName: String?) {
     val isActive = cookieName != null
-    val bgColor = if (isActive) SuccessColor.copy(alpha = 0.08f) else DarkSurface.copy(alpha = 0.5f)
-    val borderColor = if (isActive) SuccessColor.copy(alpha = 0.3f) else DarkOutline
+    val bgColor = if (isActive) SuccessColor.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
+    val borderColor = if (isActive) SuccessColor.copy(alpha = 0.3f) else MaterialTheme.colorScheme.outlineVariant
     val icon = if (isActive) Icons.Default.Security else Icons.Outlined.Lock
     val label = if (isActive) stringResource(R.string.profile_cookie_used, cookieName ?: "") else stringResource(R.string.profile_cookie_none)
-    val tintColor = if (isActive) SuccessColor else TextTertiary
+    val tintColor = if (isActive) SuccessColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
 
     Surface(
         shape = RoundedCornerShape(10.dp),
@@ -249,8 +249,8 @@ private fun PlatformPickerDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(24.dp),
-            color = DarkSurface,
-            border = BorderStroke(1.dp, DarkOutline),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -263,17 +263,17 @@ private fun PlatformPickerDialog(
                     Text(
                         stringResource(R.string.profile_pick_platform),
                         fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onSurface,
                         style = MaterialTheme.typography.titleMedium,
                     )
                     IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Close, null, tint = TextSecondary, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Close, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     }
                 }
                 Text(
                     stringResource(R.string.profile_pick_platform_desc),
                     style = MaterialTheme.typography.bodySmall,
-                    color = TextTertiary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 )
                 Spacer(Modifier.height(16.dp))
 
@@ -301,7 +301,7 @@ private fun PlatformPickerDialog(
                 }
 
                 Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = DarkOutline)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Spacer(Modifier.height(12.dp))
 
                 // Add custom site button
@@ -328,8 +328,8 @@ private fun PlatformChip(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = DarkSurfaceVariant,
-        border = BorderStroke(1.dp, DarkOutline),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         onClick = onClick,
         modifier = modifier,
     ) {
@@ -344,14 +344,14 @@ private fun PlatformChip(
                     platform.name,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     platform.domain,
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextTertiary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -372,25 +372,25 @@ private fun AddCustomSiteDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = DarkSurface,
+        containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(20.dp),
         title = {
-            Text(stringResource(R.string.profile_add_site), color = TextPrimary, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.profile_add_site), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.profile_site_name_label), color = TextTertiary) },
-                    placeholder = { Text(stringResource(R.string.site_name_hint), color = TextTertiary) },
+                    label = { Text(stringResource(R.string.profile_site_name_label), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
+                    placeholder = { Text(stringResource(R.string.site_name_hint), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Accent,
-                        unfocusedBorderColor = DarkOutline,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                         cursorColor = Accent,
                     ),
                     shape = RoundedCornerShape(10.dp),
@@ -398,15 +398,15 @@ private fun AddCustomSiteDialog(
                 OutlinedTextField(
                     value = domain,
                     onValueChange = { domain = it },
-                    label = { Text(stringResource(R.string.profile_site_domain_label), color = TextTertiary) },
-                    placeholder = { Text(stringResource(R.string.domain_hint), color = TextTertiary) },
+                    label = { Text(stringResource(R.string.profile_site_domain_label), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
+                    placeholder = { Text(stringResource(R.string.domain_hint), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Accent,
-                        unfocusedBorderColor = DarkOutline,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                         cursorColor = Accent,
                     ),
                     shape = RoundedCornerShape(10.dp),
@@ -425,7 +425,7 @@ private fun AddCustomSiteDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel), color = TextSecondary)
+                Text(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
     )
@@ -444,15 +444,15 @@ private fun ProfileInputCard(
 ) {
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = DarkSurface,
-        border = BorderStroke(1.dp, DarkOutline),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 stringResource(R.string.profile_input_label),
                 style = MaterialTheme.typography.labelMedium,
-                color = TextSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             OutlinedTextField(
                 value = input,
@@ -461,7 +461,7 @@ private fun ProfileInputCard(
                 placeholder = {
                     Text(
                         stringResource(R.string.profile_input_hint_extended),
-                        color = TextTertiary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 },
@@ -472,15 +472,15 @@ private fun ProfileInputCard(
                 trailingIcon = {
                     if (input.isNotBlank()) {
                         IconButton(onClick = onClear) {
-                            Icon(Icons.Default.Close, null, tint = TextTertiary)
+                            Icon(Icons.Default.Close, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
                         }
                     }
                 },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Accent,
-                    unfocusedBorderColor = DarkOutline,
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                     cursorColor = Accent,
                 ),
                 shape = RoundedCornerShape(12.dp),
@@ -512,14 +512,14 @@ private fun ProfileInputCard(
 private fun ProfileHelpCard() {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = DarkSurface.copy(alpha = 0.5f),
-        border = BorderStroke(1.dp, DarkOutline),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.ManageAccounts, null, tint = Accent, modifier = Modifier.size(20.dp))
-                Text(stringResource(R.string.profile_help_title), fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                Text(stringResource(R.string.profile_help_title), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             }
             listOf(
                 "instagram.com/username",
@@ -530,14 +530,14 @@ private fun ProfileHelpCard() {
             ).forEach { example ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(4.dp).background(Accent, CircleShape))
-                    Text(example, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Text(example, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Spacer(Modifier.height(4.dp))
             Text(
                 stringResource(R.string.profile_help_desc),
                 style = MaterialTheme.typography.bodySmall,
-                color = TextTertiary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             )
         }
     }
@@ -550,7 +550,7 @@ private fun ParsingIndicator(platform: String) {
             CircularProgressIndicator(color = Accent, modifier = Modifier.size(48.dp))
             Text(
                 stringResource(R.string.profile_parsing_desc, platform.ifBlank { stringResource(R.string.account) }),
-                color = TextSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -585,8 +585,8 @@ private fun ProfileInfoHeader(platform: String, username: String, count: Int) {
                 Icon(Icons.Default.AccountCircle, null, tint = Accent, modifier = Modifier.size(24.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text("@$username", fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                Text(platform, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                Text("@$username", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(platform, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Surface(shape = RoundedCornerShape(20.dp), color = Accent.copy(alpha = 0.15f)) {
                 Text(
@@ -604,7 +604,7 @@ private fun ProfileInfoHeader(platform: String, username: String, count: Int) {
 @Composable
 private fun MediaFilterTabs(filter: MediaTypeFilter, onFilterChange: (MediaTypeFilter) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().background(DarkSurface, RoundedCornerShape(12.dp)).padding(4.dp),
+        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         MediaTypeFilter.entries.forEach { tab ->
@@ -630,12 +630,12 @@ private fun MediaFilterTabs(filter: MediaTypeFilter, onFilterChange: (MediaTypeF
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(icon, null, modifier = Modifier.size(16.dp), tint = if (selected) Color.White else TextSecondary)
+                    Icon(icon, null, modifier = Modifier.size(16.dp), tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(4.dp))
                     Text(
                         label,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) Color.White else TextSecondary,
+                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     )
                 }
@@ -648,20 +648,20 @@ private fun MediaFilterTabs(filter: MediaTypeFilter, onFilterChange: (MediaTypeF
 private fun MediaItemRow(item: ProfileMediaItem, onToggle: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = if (item.isSelected) Accent.copy(alpha = 0.06f) else DarkSurface,
-        border = BorderStroke(1.dp, if (item.isSelected) Accent else DarkOutline),
+        color = if (item.isSelected) Accent.copy(alpha = 0.06f) else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, if (item.isSelected) Accent else MaterialTheme.colorScheme.outlineVariant),
         onClick = onToggle,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Checkbox(
                 checked = item.isSelected,
-                onCheckedChange = { onToggle() },
-                colors = CheckboxDefaults.colors(checkedColor = Accent, uncheckedColor = TextTertiary, checkmarkColor = Color.White),
+                onCheckedChange = null,
+                colors = CheckboxDefaults.colors(checkedColor = Accent, uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), checkmarkColor = Color.White),
                 modifier = Modifier.size(20.dp),
             )
             Box(
-                modifier = Modifier.size(52.dp).background(DarkSurfaceVariant, RoundedCornerShape(10.dp)),
+                modifier = Modifier.size(52.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -681,16 +681,16 @@ private fun MediaItemRow(item: ProfileMediaItem, onToggle: () -> Unit) {
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(item.title.ifBlank { stringResource(R.string.no_title) }, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = TextPrimary)
+                Text(item.title.ifBlank { stringResource(R.string.no_title) }, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (item.uploadDate.isNotBlank()) Text(item.uploadDate, style = MaterialTheme.typography.labelSmall, color = TextTertiary)
+                    if (item.uploadDate.isNotBlank()) Text(item.uploadDate, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
                     if (item.viewCount > 0) {
                         val viewsLabel = when {
                             item.viewCount >= 1_000_000 -> stringResource(R.string.views_format_m, item.viewCount / 1_000_000.0)
                             item.viewCount >= 1_000     -> stringResource(R.string.views_format_k, item.viewCount / 1_000.0)
                             else                       -> stringResource(R.string.views_format, item.viewCount)
                         }
-                        Text(viewsLabel, style = MaterialTheme.typography.labelSmall, color = TextTertiary)
+                        Text(viewsLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
                     }
                 }
             }
@@ -700,7 +700,7 @@ private fun MediaItemRow(item: ProfileMediaItem, onToggle: () -> Unit) {
                 ProfileItemDownloadStatus.DOWNLOADING -> CircularProgressIndicator(
                     progress = { item.downloadProgress },
                     modifier = Modifier.size(20.dp),
-                    color = Accent, trackColor = DarkOutline, strokeWidth = 2.dp,
+                    color = Accent, trackColor = MaterialTheme.colorScheme.outlineVariant, strokeWidth = 2.dp,
                 )
                 ProfileItemDownloadStatus.IDLE -> {}
             }
@@ -713,7 +713,7 @@ private fun DownloadBottomBar(selectedCount: Int, onDownload: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-        color = DarkSurface,
+        color = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp,
     ) {
         Row(
@@ -722,8 +722,8 @@ private fun DownloadBottomBar(selectedCount: Int, onDownload: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column {
-                Text(stringResource(R.string.profile_download_selected, selectedCount), fontWeight = FontWeight.SemiBold, color = TextPrimary)
-                Text(stringResource(R.string.profile_folder_note), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(stringResource(R.string.profile_download_selected, selectedCount), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(stringResource(R.string.profile_folder_note), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Button(onClick = onDownload, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Accent)) {
                 Icon(Icons.Default.Download, null, modifier = Modifier.size(18.dp))
@@ -736,16 +736,16 @@ private fun DownloadBottomBar(selectedCount: Int, onDownload: () -> Unit) {
 
 @Composable
 private fun DownloadProgressBar(done: Int, total: Int) {
-    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp), color = DarkSurface) {
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp), color = MaterialTheme.colorScheme.surface) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(stringResource(R.string.profile_downloading_progress), color = TextPrimary, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.profile_downloading_progress), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
                 Text("$done / $total", color = Accent, fontWeight = FontWeight.SemiBold)
             }
             LinearProgressIndicator(
                 progress = { if (total > 0) done.toFloat() / total else 0f },
                 modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                color = Accent, trackColor = DarkOutline,
+                color = Accent, trackColor = MaterialTheme.colorScheme.outlineVariant,
             )
         }
     }
@@ -756,16 +756,16 @@ private fun DownloadProgressBar(done: Int, total: Int) {
 private fun ProfileQualityDialog(onDismiss: () -> Unit, onSelect: (DownloadQuality) -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = DarkSurface,
+        containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(20.dp),
-        title = { Text(stringResource(R.string.select_quality), color = TextPrimary, fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.select_quality), color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DownloadQuality.entries.forEach { quality ->
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = DarkSurfaceVariant,
-                        border = BorderStroke(1.dp, DarkOutline),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         onClick = { onSelect(quality) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -776,7 +776,7 @@ private fun ProfileQualityDialog(onDismiss: () -> Unit, onSelect: (DownloadQuali
                                 DownloadQuality.AUDIO_ONLY -> Icons.Outlined.MusicNote to SuccessColor
                             }
                             Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
-                            Text(quality.label, color = TextPrimary, fontWeight = FontWeight.Medium)
+                            Text(quality.label, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
@@ -784,7 +784,7 @@ private fun ProfileQualityDialog(onDismiss: () -> Unit, onSelect: (DownloadQuali
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = TextSecondary) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         },
     )
 }

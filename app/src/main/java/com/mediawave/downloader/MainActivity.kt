@@ -14,8 +14,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -29,13 +31,16 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.*
+import androidx.navigation.navArgument
 import com.mediawave.downloader.download.DownloadManager
 import com.mediawave.downloader.download.DownloadService
 import com.mediawave.downloader.ui.screens.cookies.CookiesScreen
 import com.mediawave.downloader.ui.screens.history.HistoryScreen
 import com.mediawave.downloader.ui.screens.home.HomeScreen
 import com.mediawave.downloader.ui.screens.home.HomeViewModel
+import com.mediawave.downloader.ui.screens.player.PlayerScreen
 import com.mediawave.downloader.ui.screens.profile.ProfileParserScreen
 import com.mediawave.downloader.ui.screens.profile.ProfileParserViewModel
 import com.mediawave.downloader.ui.screens.settings.SettingsScreen
@@ -53,6 +58,9 @@ sealed class Screen(val route: String) {
     object Settings : Screen("settings")
     object Cookies : Screen("cookies")
     object Profile : Screen("profile")
+    object Player : Screen("player/{recordId}") {
+        fun route(recordId: Int) = "player/$recordId"
+    }
 }
 
 data class NavItem(
@@ -92,6 +100,7 @@ class MainActivity : ComponentActivity() {
 
         requestAllPermissions()
         downloadManager.init()
+        handleIntent(intent)
 
         setContent {
             val viewModel: HomeViewModel = hiltViewModel()
@@ -136,7 +145,10 @@ class MainActivity : ComponentActivity() {
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            if (!Environment.isExternalStorageManager()) {
+            val permissionPrefs = getSharedPreferences("mediawave_permissions", MODE_PRIVATE)
+            val alreadyAsked = permissionPrefs.getBoolean("asked_manage_storage", false)
+            if (!Environment.isExternalStorageManager() && !alreadyAsked) {
+                permissionPrefs.edit().putBoolean("asked_manage_storage", true).apply()
                 val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
                     data = Uri.parse("package:$packageName")
                 }
@@ -153,18 +165,27 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleIntent(intent)
     }
 
     private fun handleIntent(intent: Intent) {
-        if (intent.action == Intent.ACTION_SEND && intent.type == "text/plain") {
-            val url = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
-            if (url.startsWith("http://") || url.startsWith("https://")) {
-                // Запускаємо завантаження у фоні без відкриття додатку
-                DownloadService.startWithUrl(this, url)
-                // Повертаємо додаток у фон якщо він був запущений з share sheet
-                moveTaskToBack(true)
-            }
+        val fromShare = intent.action == Intent.ACTION_SEND
+        val sharedText = when {
+            fromShare && intent.type == "text/plain" ->
+                intent.getStringExtra(Intent.EXTRA_TEXT)
+
+            intent.action == Intent.ACTION_VIEW -> intent.dataString
+
+            else -> null
+        } ?: return
+
+        val url = sharedText.trim()
+        if (url.startsWith("http://") || url.startsWith("https://")) {
+            // Start the download straight away, even when the app was not running yet.
+            DownloadService.startWithUrl(this, url)
+            // A share sheet should return the user to the app they shared from.
+            if (fromShare) moveTaskToBack(true)
         }
     }
 }
@@ -225,7 +246,18 @@ fun MediaWaveApp(viewModel: HomeViewModel) {
                 )
             }
             composable(Screen.History.route) {
-                HistoryScreen(viewModel = viewModel)
+                HistoryScreen(
+                    viewModel = viewModel,
+                    onPlay = { record ->
+                        navController.navigate(Screen.Player.route(record.id))
+                    },
+                )
+            }
+            composable(
+                route = Screen.Player.route,
+                arguments = listOf(navArgument("recordId") { type = NavType.IntType }),
+            ) {
+                PlayerScreen(onNavigateBack = { navController.popBackStack() })
             }
             composable(Screen.Profile.route) {
                 val profileViewModel: ProfileParserViewModel = hiltViewModel()
@@ -262,39 +294,51 @@ fun MediaWaveBottomBar(
         NavItem(Screen.History.route, ctx.getString(R.string.history), Icons.Filled.History, Icons.Outlined.History),
         NavItem(Screen.Profile.route, ctx.getString(R.string.profile_parser_nav), Icons.Filled.ManageSearch, Icons.Outlined.ManageSearch),
     )
-    NavigationBar(
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        tonalElevation = 0.dp,
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .navigationBarsPadding(),
+        shape = RoundedCornerShape(26.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+        tonalElevation = 6.dp,
+        shadowElevation = 16.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
     ) {
-        localNavItems.forEach { item ->
-            val selected = currentRoute == item.route
-            NavigationBarItem(
-                selected = selected,
-                onClick = {
-                    navController.navigate(item.route) {
-                        popUpTo(navController.graph.findStartDestination().id) {
-                            saveState = true
+        NavigationBar(
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            tonalElevation = 0.dp,
+        ) {
+            localNavItems.forEach { item ->
+                val selected = currentRoute == item.route
+                NavigationBarItem(
+                    selected = selected,
+                    onClick = {
+                        navController.navigate(item.route) {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
                         }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-                icon = {
-                    Icon(
-                        if (selected) item.selectedIcon else item.unselectedIcon,
-                        contentDescription = item.label,
-                    )
-                },
-                label = { Text(item.label) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = Accent,
-                    selectedTextColor = Accent,
-                    indicatorColor = Accent.copy(alpha = 0.1f),
-                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-            )
+                    },
+                    icon = {
+                        Icon(
+                            if (selected) item.selectedIcon else item.unselectedIcon,
+                            contentDescription = item.label,
+                        )
+                    },
+                    label = { Text(item.label) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Accent,
+                        selectedTextColor = Accent,
+                        indicatorColor = Accent.copy(alpha = 0.14f),
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                )
+            }
         }
     }
 }

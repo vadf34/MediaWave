@@ -9,14 +9,15 @@ plugins {
 android {
     namespace = "com.mediawave.downloader"
     compileSdk = 34
+    buildToolsVersion = "34.0.0"
 
 
     defaultConfig {
         applicationId = "com.mediawave.downloader"
         minSdk = 29
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.3-alpha"
+        versionCode = 3
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -109,6 +110,10 @@ dependencies {
     implementation("io.github.junkfood02.youtubedl-android:library:0.18.1")
     implementation("io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1")
     implementation("io.github.junkfood02.youtubedl-android:aria2c:0.18.1")
+    // Built-in media player
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
+
     // Network
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 

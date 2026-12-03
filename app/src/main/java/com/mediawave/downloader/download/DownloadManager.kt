@@ -26,6 +26,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,6 +39,7 @@ class DownloadManager @Inject constructor(
 
     private var isInitialized = false
     private val downloadSemaphore = Semaphore(permits = 5)
+    private val cancelledDownloads = ConcurrentHashMap.newKeySet<String>()
 
     fun init() {
         if (isInitialized) return
@@ -94,8 +96,10 @@ class DownloadManager @Inject constructor(
                 return@withContext
             }
 
-            // Filename template with limits to avoid Errno 36
-            val outputTemplate = "${outputDir.absolutePath}/%(uploader).50s - %(title).100s.%(ext)s"
+            // Download into a per-job folder so two concurrent downloads can
+            // never pick up each other's output file.
+            val workDir = File(outputDir, ".mediawave-tmp-$downloadId").apply { mkdirs() }
+            val outputTemplate = "${workDir.absolutePath}/%(uploader).50s - %(title).100s.%(ext)s"
 
             val request = YoutubeDLRequest(url).apply {
                 addOption("--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
@@ -120,11 +124,11 @@ class DownloadManager @Inject constructor(
                 addOption("--progress") // Force progress output
                 addOption("--print-json") // RESTORED for thumbnails
                 
-                cookieProfile?.let { addOption("--cookies", createTempCookieFile(it.content).absolutePath) }
+                cookieProfile?.let { addOption("--cookies", createTempCookieFile(it.content, workDir).absolutePath) }
 
                 addOption("--retries", "10")
                 addOption("--fragment-retries", "10")
-                addOption("--trim-file-name", "120")
+                addOption("--trim-filenames", "120")
                 addOption("--no-warnings")
             }
 
@@ -139,11 +143,18 @@ class DownloadManager @Inject constructor(
             val maxAttempts = 3
             while (attempt < maxAttempts) {
                 attempt++
+                if (downloadId in cancelledDownloads) {
+                    cancelledDownloads.remove(downloadId)
+                    removeActiveDownload(downloadId)
+                    workDir.deleteRecursively()
+                    return@withPermit
+                }
                 try {
                     var lastTitle = ""
                     var lastAuthor = ""
                     var lastThumbnail = ""
                     var lastExtractor = ""
+                    var lastFilePath = ""
                     var isAudioPart = false
 
                     YoutubeDL.getInstance().execute(request, downloadId) { progress, etaInSeconds, line ->
@@ -164,12 +175,15 @@ class DownloadManager @Inject constructor(
                                     }
                                 }
                                 if (lastExtractor.isBlank()) lastExtractor = json.optString("extractor_key", json.optString("extractor", "Unknown"))
+                                val reportedPath = json.optString("filepath", json.optString("_filename", ""))
+                                if (reportedPath.isNotBlank()) lastFilePath = reportedPath
                             } catch (_: Exception) {}
                         }
 
-                        // 2. Detection of Audio part to prevent 0-100% reset
-                        if (line.contains("Destination:") && (line.contains(".m4a") || line.contains(".mp3") || line.contains("audio"))) {
-                            isAudioPart = true
+                        // 2. Detection of the current stream (video vs audio)
+                        if (line.contains("Destination:")) {
+                            isAudioPart = listOf(".m4a", ".mp3", ".aac", ".opus", ".ogg", ".wav", ".flac")
+                                .any { line.contains(it, ignoreCase = true) }
                         }
 
                         // 3. Parsing Speed
@@ -204,19 +218,37 @@ class DownloadManager @Inject constructor(
                         onProgress(activeDownload)
                     }
 
-                    val downloadedFile = findLatestFile(outputDir)
+                    // The work folder belongs to this job only, so the finished
+                    // media file is unambiguous. Fall back to yt-dlp's report.
+                    val downloadedFile = findLatestFile(workDir)
+                        ?: lastFilePath
+                            .takeIf { it.isNotBlank() && File(it).isFile }
+                            ?.let(::File)
+                    cancelledDownloads.remove(downloadId)
                     removeActiveDownload(downloadId)
 
                     if (downloadedFile != null) {
-                        val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(downloadedFile.extension)
+                        val finalFile = moveToOutputDir(downloadedFile, outputDir)
+                        workDir.deleteRecursively()
+                        val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(finalFile.extension)
                             ?: if (quality == DownloadQuality.AUDIO_ONLY) "audio/mpeg" else "video/mp4"
-                        MediaScannerConnection.scanFile(context, arrayOf(downloadedFile.absolutePath), arrayOf(mimeType), null)
-                        onComplete(downloadedFile.absolutePath, lastTitle.ifBlank { downloadedFile.nameWithoutExtension }, lastAuthor, lastThumbnail, lastExtractor)
+                        MediaScannerConnection.scanFile(context, arrayOf(finalFile.absolutePath), arrayOf(mimeType), null)
+                        onComplete(finalFile.absolutePath, lastTitle.ifBlank { finalFile.nameWithoutExtension }, lastAuthor, lastThumbnail, lastExtractor)
                         return@withPermit
-                    } else throw Exception(context.getString(R.string.error_file_not_found))
+                    } else {
+                        workDir.deleteRecursively()
+                        throw Exception(context.getString(R.string.error_file_not_found))
+                    }
                 } catch (e: Exception) {
+                    if (downloadId in cancelledDownloads) {
+                        cancelledDownloads.remove(downloadId)
+                        removeActiveDownload(downloadId)
+                        workDir.deleteRecursively()
+                        return@withPermit
+                    }
                     if (attempt >= maxAttempts || e.message?.contains("Operation not permitted") == true) {
                         removeActiveDownload(downloadId)
+                        workDir.deleteRecursively()
                         onError(e.message ?: context.getString(R.string.error_download_failed))
                         return@withPermit
                     }
@@ -227,6 +259,7 @@ class DownloadManager @Inject constructor(
     }
 
     fun cancelDownload(downloadId: String) {
+        cancelledDownloads.add(downloadId)
         try {
             YoutubeDL.getInstance().destroyProcessById(downloadId)
             removeActiveDownload(downloadId)
@@ -243,16 +276,45 @@ class DownloadManager @Inject constructor(
         } else File(Environment.getExternalStoragePublicDirectory(mediaType), subDir)
     }
 
-    private fun createTempCookieFile(content: String): File {
-        val file = File(context.cacheDir, "cookies_${System.currentTimeMillis()}.txt")
+    private fun createTempCookieFile(content: String, directory: File): File {
+        val file = File(directory, "cookies.txt")
         file.writeText(content)
         return file
     }
 
     private fun findLatestFile(directory: File): File? {
         return directory.listFiles()
-            ?.filter { it.isFile && !it.name.endsWith(".part") && !it.name.endsWith(".ytdl") }
+            ?.filter { file ->
+                file.isFile &&
+                    file.extension.lowercase() in MEDIA_EXTENSIONS &&
+                    !file.name.endsWith(".part") &&
+                    !file.name.endsWith(".ytdl")
+            }
             ?.maxByOrNull { it.lastModified() }
+    }
+
+    /** Moves a finished download out of the per-job folder without overwriting. */
+    private fun moveToOutputDir(source: File, outputDir: File): File {
+        var target = File(outputDir, source.name)
+        if (target.exists()) {
+            val baseName = source.nameWithoutExtension
+            val extension = source.extension
+            var index = 1
+            while (target.exists()) {
+                target = File(
+                    outputDir,
+                    if (extension.isBlank()) "$baseName ($index)" else "$baseName ($index).$extension",
+                )
+                index++
+            }
+        }
+
+        if (source.renameTo(target)) return target
+
+        // Fallback for filesystems that do not support rename across directories.
+        source.copyTo(target, overwrite = false)
+        source.delete()
+        return target
     }
 
     private fun updateActiveDownload(id: String, download: ActiveDownload) {
@@ -265,5 +327,12 @@ class DownloadManager @Inject constructor(
         val current = _activeDownloads.value.toMutableMap()
         current.remove(id)
         _activeDownloads.value = current
+    }
+
+    private companion object {
+        val MEDIA_EXTENSIONS = setOf(
+            "mp4", "mkv", "webm", "mov", "avi", "flv", "m4v", "3gp",
+            "mp3", "m4a", "aac", "ogg", "opus", "wav", "flac", "wma", "mka",
+        )
     }
 }

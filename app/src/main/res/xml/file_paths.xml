@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-files-path name="downloads" path="." />
-    <external-path name="external_files" path="." />
-    <files-path name="internal_files" path="." />
+    <!-- Public MediaWave folders -->
+    <external-path name="mediawave_movies" path="Movies/MediaWave/" />
+    <external-path name="mediawave_music" path="Music/MediaWave/" />
+
+    <!-- App-specific fallback used when all-files access is not granted -->
+    <external-files-path name="mediawave_app_files" path="." />
+    <files-path name="mediawave_internal_files" path="." />
 </paths>

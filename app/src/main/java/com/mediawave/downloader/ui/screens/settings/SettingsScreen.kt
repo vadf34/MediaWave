@@ -20,6 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mediawave.downloader.BuildConfig
 import com.mediawave.downloader.R
 import com.mediawave.downloader.data.repository.UserPreferences
 import com.mediawave.downloader.ui.screens.home.HomeViewModel
@@ -197,7 +198,7 @@ fun SettingsScreen(
                 InfoSettingItem(
                     icon = Icons.Outlined.Info,
                     label = "MediaWave",
-                    value = "v1.0.0",
+                    value = "v${BuildConfig.VERSION_NAME}",
                 )
                 InfoSettingItem(
                     icon = Icons.Outlined.Language,
@@ -242,7 +243,7 @@ private fun LanguageDialog(
                         ) {
                             RadioButton(
                                 selected = currentLang == code,
-                                onClick = { onSelect(code) },
+                                onClick = null,
                                 colors = RadioButtonDefaults.colors(selectedColor = Accent),
                             )
                             Text(name, style = MaterialTheme.typography.bodyMedium)
@@ -305,7 +306,7 @@ private fun RadioSettingItem(
         ) {
             RadioButton(
                 selected = selected,
-                onClick = onClick,
+                onClick = null,
                 colors = RadioButtonDefaults.colors(selectedColor = Accent),
             )
             Text(
@@ -349,7 +350,7 @@ private fun SwitchSettingItem(
             }
             Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange,
+                onCheckedChange = null,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = Color.White,
                     checkedTrackColor = Accent,

@@ -6,6 +6,7 @@ import com.mediawave.downloader.data.model.CookieProfile
 import com.mediawave.downloader.data.model.DownloadRecord
 import com.mediawave.downloader.data.model.DownloadStatus
 import kotlinx.coroutines.flow.Flow
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,11 +39,13 @@ class DownloadRepository @Inject constructor(
         status: DownloadStatus,
     ) {
         val record = downloadDao.getById(id.toInt()) ?: return
+        val fileSize = File(filePath).takeIf { it.isFile }?.length() ?: record.fileSize
         downloadDao.updateDownload(record.copy(
             title = title,
             author = author,
             thumbnailUrl = thumbnailUrl,
             filePath = filePath,
+            fileSize = fileSize,
             extractor = extractor,
             status = status,
         ))
