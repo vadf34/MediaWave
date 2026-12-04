@@ -51,12 +51,12 @@ Enter a username or account URL to browse videos and photos from a profile. Supp
 ### 📋 Download history
 Every download is stored with its status, thumbnail, creator, timestamp and file size. Filter the library by **All / Video / Audio**, play completed files in the built-in player, copy the source link, share the file or remove it.
 
-### 🎬 Quality presets
-Choose a preset before downloading:
+### 🎬 Manual format & quality selection
+Before downloading, MediaWave can fetch real formats from yt-dlp and let you choose exactly what to save:
 
-- **HD** — best available video + audio;
-- **Standard** — up to 720p;
-- **Audio only** — MP3.
+- **Quick presets** — HD, Standard, Audio only (MP3);
+- **Manual formats** — pick a specific video/audio format (resolution, container, fps, codec, approximate size);
+- **Subtitles** — download available/manual or auto subtitles and optionally embed them into video files.
 
 ### 🍪 Cookie profiles
 Import cookies from your browser to download private or authenticated content. Multiple profiles are supported and only enabled profiles are used for matching downloads.
