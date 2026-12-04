@@ -9,7 +9,11 @@ import com.mediawave.downloader.R
 import com.mediawave.downloader.data.model.ActiveDownload
 import com.mediawave.downloader.data.model.CookieProfile
 import com.mediawave.downloader.data.model.DownloadQuality
+import com.mediawave.downloader.data.model.DownloadRequest
 import com.mediawave.downloader.data.model.DownloadStatus
+import com.mediawave.downloader.data.model.SubtitleOption
+import com.mediawave.downloader.data.model.VideoFormat
+import com.mediawave.downloader.data.model.VideoInfo
 import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
@@ -23,8 +27,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -79,9 +85,40 @@ class DownloadManager @Inject constructor(
         }
     }
 
+    suspend fun getVideoInfo(url: String, cookieProfile: CookieProfile? = null): VideoInfo = withContext(Dispatchers.IO) {
+        init()
+        val request = YoutubeDLRequest(url).apply {
+            addOption("--dump-single-json")
+            addOption("--no-playlist")
+            addOption("--no-warnings")
+            addOption("--skip-download")
+        }
+        val cookieFile = cookieProfile?.let { createTempCookieFile(it.content, context.cacheDir) }
+        try {
+            cookieFile?.let { request.addOption("--cookies", it.absolutePath) }
+            val response = YoutubeDL.getInstance().execute(request)
+            val jsonLine = response.out.lineSequence().firstOrNull { it.trim().startsWith("{") } ?: "{}"
+            val json = JSONObject(jsonLine)
+            val formats = parseFormats(json.optJSONArray("formats"))
+            val subtitles = parseSubtitles(json.optJSONObject("subtitles"), json.optJSONObject("automatic_captions"))
+            VideoInfo(
+                title = json.optString("title", json.optString("fulltitle", url)),
+                uploader = json.optString("uploader", json.optString("channel", "Unknown")),
+                duration = json.optLong("duration", 0L),
+                thumbnail = pickThumbnail(json),
+                url = url,
+                formats = formats,
+                subtitles = subtitles,
+                extractor = json.optString("extractor_key", json.optString("extractor", "Unknown")),
+            )
+        } finally {
+            cookieFile?.delete()
+        }
+    }
+
     suspend fun startDownload(
         url: String,
-        quality: DownloadQuality,
+        request: DownloadRequest,
         cookieProfile: CookieProfile? = null,
         dbRecordId: Long? = null,
         onProgress: (ActiveDownload) -> Unit,
@@ -90,7 +127,7 @@ class DownloadManager @Inject constructor(
     ) = withContext(Dispatchers.IO) {
         downloadSemaphore.withPermit {
             val downloadId = UUID.randomUUID().toString()
-            val outputDir = getOutputDirectory(quality)
+            val outputDir = getOutputDirectory(request.quality)
             if (!outputDir.exists() && !outputDir.mkdirs()) {
                 onError(context.getString(R.string.error_no_storage_permission))
                 return@withContext
@@ -101,29 +138,46 @@ class DownloadManager @Inject constructor(
             val workDir = File(outputDir, ".mediawave-tmp-$downloadId").apply { mkdirs() }
             val outputTemplate = "${workDir.absolutePath}/%(uploader).50s - %(title).100s.%(ext)s"
 
-            val request = YoutubeDLRequest(url).apply {
+            val ydlRequest = YoutubeDLRequest(url).apply {
                 addOption("--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
-                
-                when (quality) {
-                    DownloadQuality.HD -> addOption("-f", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best")
-                    DownloadQuality.SD -> addOption("-f", "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720]/best")
-                    DownloadQuality.AUDIO_ONLY -> {
-                        addOption("-f", "bestaudio/best")
-                        addOption("-x")
-                        addOption("--audio-format", "mp3")
-                        addOption("--audio-quality", "0")
+
+                if (request.isCustomFormat) {
+                    addOption("-f", request.formatId!!)
+                    if (request.quality != DownloadQuality.AUDIO_ONLY) {
+                        addOption("--merge-output-format", "mp4")
+                    }
+                } else {
+                    when (request.quality) {
+                        DownloadQuality.HD -> addOption("-f", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/bestvideo+bestaudio/best")
+                        DownloadQuality.SD -> addOption("-f", "bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720]/best")
+                        DownloadQuality.AUDIO_ONLY -> {
+                            addOption("-f", "bestaudio/best")
+                            addOption("-x")
+                            addOption("--audio-format", "mp3")
+                            addOption("--audio-quality", "0")
+                        }
                     }
                 }
 
                 addOption("-o", outputTemplate)
-                if (quality != DownloadQuality.AUDIO_ONLY) addOption("--merge-output-format", "mp4")
-                
+                if (request.quality != DownloadQuality.AUDIO_ONLY && !request.isCustomFormat) addOption("--merge-output-format", "mp4")
+
+                if (request.subtitlesEnabled && request.subtitleLangs.isNotEmpty()) {
+                    addOption("--write-subs")
+                    addOption("--write-auto-subs")
+                    addOption("--sub-langs", request.subtitleLangs.joinToString(","))
+                    addOption("--sub-format", "best/srt/vtt/ass")
+                    if (request.embedSubtitles && request.quality != DownloadQuality.AUDIO_ONLY) {
+                        addOption("--embed-subs")
+                    }
+                }
+
                 addOption("--add-metadata")
                 addOption("--no-playlist")
                 addOption("--newline") // Crucial for progress parsing
                 addOption("--progress") // Force progress output
                 addOption("--print-json") // RESTORED for thumbnails
-                
+
                 cookieProfile?.let { addOption("--cookies", createTempCookieFile(it.content, workDir).absolutePath) }
 
                 addOption("--retries", "10")
@@ -135,7 +189,7 @@ class DownloadManager @Inject constructor(
             val initialDownload = ActiveDownload(
                 id = downloadId, url = url, title = context.getString(R.string.status_getting_info),
                 progress = 0f, speed = "", eta = "", status = DownloadStatus.DOWNLOADING,
-                quality = quality, dbRecordId = dbRecordId
+                quality = request.quality, dbRecordId = dbRecordId
             )
             updateActiveDownload(downloadId, initialDownload)
 
@@ -157,7 +211,7 @@ class DownloadManager @Inject constructor(
                     var lastFilePath = ""
                     var isAudioPart = false
 
-                    YoutubeDL.getInstance().execute(request, downloadId) { progress, etaInSeconds, line ->
+                    YoutubeDL.getInstance().execute(ydlRequest, downloadId) { progress, etaInSeconds, line ->
                         // 1. Parsing Metadata from JSON line
                         if (line.trim().startsWith("{")) {
                             try {
@@ -199,7 +253,7 @@ class DownloadManager @Inject constructor(
                         } else ""
 
                         // 5. Smooth Progress (Video 90%, Audio 10%)
-                        val adjustedProgress = if (quality == DownloadQuality.AUDIO_ONLY) {
+                        val adjustedProgress = if (request.quality == DownloadQuality.AUDIO_ONLY) {
                             progress / 100f
                         } else {
                             if (!isAudioPart) (progress * 0.9f) / 100f
@@ -231,7 +285,7 @@ class DownloadManager @Inject constructor(
                         val finalFile = moveToOutputDir(downloadedFile, outputDir)
                         workDir.deleteRecursively()
                         val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(finalFile.extension)
-                            ?: if (quality == DownloadQuality.AUDIO_ONLY) "audio/mpeg" else "video/mp4"
+                            ?: if (request.quality == DownloadQuality.AUDIO_ONLY) "audio/mpeg" else "video/mp4"
                         MediaScannerConnection.scanFile(context, arrayOf(finalFile.absolutePath), arrayOf(mimeType), null)
                         onComplete(finalFile.absolutePath, lastTitle.ifBlank { finalFile.nameWithoutExtension }, lastAuthor, lastThumbnail, lastExtractor)
                         return@withPermit
@@ -327,6 +381,93 @@ class DownloadManager @Inject constructor(
         val current = _activeDownloads.value.toMutableMap()
         current.remove(id)
         _activeDownloads.value = current
+    }
+
+    private fun parseFormats(formatsArray: JSONArray?): List<VideoFormat> {
+        if (formatsArray == null) return emptyList()
+        val formats = mutableListOf<VideoFormat>()
+        for (i in 0 until formatsArray.length()) {
+            val f = formatsArray.optJSONObject(i) ?: continue
+            val formatId = f.optString("format_id", "").takeIf { it.isNotBlank() } ?: continue
+            val vcodec = f.optString("vcodec", "none")
+            val acodec = f.optString("acodec", "none")
+            val hasVideo = vcodec != "none" && vcodec.isNotBlank()
+            val hasAudio = acodec != "none" && acodec.isNotBlank()
+            if (!hasVideo && !hasAudio) continue
+            val ext = f.optString("ext", "")
+            val height = f.optInt("height", 0)
+            val width = f.optInt("width", 0)
+            val fps = f.optDouble("fps", Double.NaN).takeUnless { it.isNaN() }
+            val tbr = f.optDouble("tbr", Double.NaN).takeUnless { it.isNaN() }
+            val note = f.optString("format_note", "")
+            val filesize = f.optLong("filesize", 0L).takeIf { it > 0 }
+                ?: f.optLong("filesize_approx", 0L).takeIf { it > 0 }
+            val resolution = when {
+                hasVideo && height > 0 -> "${height}p"
+                hasVideo && width > 0 -> "${width}w"
+                hasAudio -> "audio"
+                else -> note.ifBlank { ext }
+            }
+            formats += VideoFormat(
+                formatId = formatId,
+                ext = ext,
+                resolution = resolution,
+                filesize = filesize,
+                vcodec = vcodec,
+                acodec = acodec,
+                fps = fps,
+                tbr = tbr,
+                note = note,
+                isAudioOnly = !hasVideo && hasAudio,
+            )
+        }
+        return formats
+            .distinctBy { it.formatId }
+            .sortedWith(
+                compareByDescending<VideoFormat> { it.resolution.removeSuffix("p").toIntOrNull() ?: if (it.isAudioOnly) -1 else 0 }
+                    .thenByDescending { it.tbr ?: 0.0 }
+                    .thenByDescending { it.filesize ?: 0L }
+            )
+    }
+
+    private fun parseSubtitles(subtitles: JSONObject?, autoCaptions: JSONObject?): List<SubtitleOption> {
+        val result = linkedMapOf<String, SubtitleOption>()
+        fun addFrom(obj: JSONObject?, isAuto: Boolean) {
+            if (obj == null) return
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val lang = keys.next()
+                if (lang.isBlank()) continue
+                val display = try {
+                    val locale = Locale.forLanguageTag(lang.replace('_', '-'))
+                    val name = locale.getDisplayLanguage(Locale.getDefault()).ifBlank { lang }
+                    if (isAuto) "$name (auto)" else name
+                } catch (_: Exception) { if (isAuto) "$lang (auto)" else lang }
+                val key = if (isAuto) "auto:$lang" else lang
+                if (!result.containsKey(key)) {
+                    result[key] = SubtitleOption(lang = lang, name = display, isAuto = isAuto)
+                }
+            }
+        }
+        addFrom(subtitles, false)
+        addFrom(autoCaptions, true)
+        return result.values.sortedWith(compareBy<SubtitleOption> { it.isAuto }.thenBy { it.name.lowercase(Locale.getDefault()) })
+    }
+
+    private fun pickThumbnail(json: JSONObject): String {
+        val direct = json.optString("thumbnail", "")
+        if (direct.isNotBlank()) return direct
+        val thumbs = json.optJSONArray("thumbnails") ?: return ""
+        var best = ""
+        var bestPref = -1
+        for (i in 0 until thumbs.length()) {
+            val t = thumbs.optJSONObject(i) ?: continue
+            val url = t.optString("url", "")
+            if (url.isBlank()) continue
+            val pref = t.optInt("preference", 0)
+            if (pref >= bestPref) { best = url; bestPref = pref }
+        }
+        return best
     }
 
     private companion object {

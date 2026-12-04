@@ -26,6 +26,12 @@ data class HomeUiState(
     val snackbarMessage: String? = null,
     val ytdlpVersion: String = "Unknown",
     val isUpdatingYtdlp: Boolean = false,
+    val isFetchingFormats: Boolean = false,
+    val videoInfo: VideoInfo? = null,
+    val selectedFormatId: String? = null,
+    val subtitlesEnabled: Boolean = false,
+    val selectedSubtitleLangs: Set<String> = emptySet(),
+    val embedSubtitles: Boolean = true,
 )
 
 @HiltViewModel
@@ -97,43 +103,118 @@ class HomeViewModel @Inject constructor(
     fun showQualityDialog() {
         val url = _uiState.value.urlInput.trim()
         if (url.isBlank()) return
-        
-        // Prevent starting the same URL if it's already downloading
+
         val isAlreadyDownloading = activeDownloads.value.values.any { it.url == url }
         if (isAlreadyDownloading) {
             _uiState.update { it.copy(snackbarMessage = context.getString(R.string.msg_link_already_downloading)) }
             return
         }
-        
-        _uiState.update { it.copy(showQualityDialog = true) }
+
+        _uiState.update {
+            it.copy(
+                showQualityDialog = true,
+                isFetchingFormats = true,
+                videoInfo = null,
+                selectedFormatId = null,
+                subtitlesEnabled = false,
+                selectedSubtitleLangs = emptySet(),
+                embedSubtitles = true,
+            )
+        }
+
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val cookie = repository.getCookieForUrl(url)
+                val info = downloadManager.getVideoInfo(url, cookie)
+                _uiState.update { it.copy(isFetchingFormats = false, videoInfo = info) }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isFetchingFormats = false,
+                        snackbarMessage = context.getString(R.string.msg_error, e.message ?: "Failed to fetch formats"),
+                    )
+                }
+            }
+        }
     }
 
     fun dismissQualityDialog() {
-        _uiState.update { it.copy(showQualityDialog = false) }
+        _uiState.update {
+            it.copy(
+                showQualityDialog = false,
+                isFetchingFormats = false,
+                selectedFormatId = null,
+                subtitlesEnabled = false,
+                selectedSubtitleLangs = emptySet(),
+            )
+        }
     }
 
-    fun startDownload(quality: DownloadQuality) {
-        val url = _uiState.value.urlInput.trim()
-        if (url.isBlank()) return
+    fun selectFormat(formatId: String?) {
+        _uiState.update { it.copy(selectedFormatId = formatId) }
+    }
 
-        // Final duplicate check
+    fun setSubtitlesEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(subtitlesEnabled = enabled, selectedSubtitleLangs = if (enabled) it.selectedSubtitleLangs else emptySet()) }
+    }
+
+    fun toggleSubtitleLang(lang: String) {
+        _uiState.update { state ->
+            val next = state.selectedSubtitleLangs.toMutableSet().apply {
+                if (contains(lang)) remove(lang) else add(lang)
+            }
+            state.copy(selectedSubtitleLangs = next)
+        }
+    }
+
+    fun setEmbedSubtitles(enabled: Boolean) {
+        _uiState.update { it.copy(embedSubtitles = enabled) }
+    }
+
+    fun startDownload(quality: DownloadQuality, formatId: String? = _uiState.value.selectedFormatId) {
+        val state = _uiState.value
+        val url = state.urlInput.trim()
+        if (url.isBlank()) return
         if (activeDownloads.value.values.any { it.url == url }) return
 
-        // Clear input immediately to allow next one
-        _uiState.update { it.copy(showQualityDialog = false, urlInput = "") }
+        val selectedFormat = formatId?.let { id -> state.videoInfo?.formats?.firstOrNull { it.formatId == id } }
+        val request = DownloadRequest(
+            quality = if (selectedFormat?.isAudioOnly == true) DownloadQuality.AUDIO_ONLY else quality,
+            formatId = selectedFormat?.formatId,
+            formatLabel = selectedFormat?.let { fmt ->
+                buildString {
+                    append(fmt.resolution)
+                    if (fmt.ext.isNotBlank()) append(" .${fmt.ext}")
+                    if (fmt.note.isNotBlank()) append(" · ${fmt.note}")
+                }
+            } ?: quality.label,
+            subtitlesEnabled = state.subtitlesEnabled && state.selectedSubtitleLangs.isNotEmpty(),
+            subtitleLangs = state.selectedSubtitleLangs.toList(),
+            embedSubtitles = state.embedSubtitles,
+        )
+
+        _uiState.update {
+            it.copy(
+                showQualityDialog = false,
+                urlInput = "",
+                selectedFormatId = null,
+                subtitlesEnabled = false,
+                selectedSubtitleLangs = emptySet(),
+            )
+        }
 
         DownloadService.start(context)
 
         viewModelScope.launch(Dispatchers.IO) {
             val pendingRecordId = repository.insertDownload(
                 DownloadRecord(
-                    title = url.substringAfterLast("/"),
-                    author = "",
+                    title = state.videoInfo?.title?.ifBlank { null } ?: url.substringAfterLast("/"),
+                    author = state.videoInfo?.uploader ?: "",
                     sourceUrl = url,
-                    thumbnailUrl = "",
+                    thumbnailUrl = state.videoInfo?.thumbnail ?: "",
                     filePath = "",
-                    quality = quality.label,
-                    extractor = "",
+                    quality = request.displayLabel,
+                    extractor = state.videoInfo?.extractor ?: "",
                     status = DownloadStatus.DOWNLOADING,
                 )
             )
@@ -141,7 +222,7 @@ class HomeViewModel @Inject constructor(
 
             downloadManager.startDownload(
                 url = url,
-                quality = quality,
+                request = request,
                 cookieProfile = activeCookie,
                 dbRecordId = pendingRecordId,
                 onProgress = { },

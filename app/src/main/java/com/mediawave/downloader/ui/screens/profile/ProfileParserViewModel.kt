@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.mediawave.downloader.R
 import com.mediawave.downloader.data.model.CookieProfile
 import com.mediawave.downloader.data.model.DownloadQuality
+import com.mediawave.downloader.data.model.DownloadRequest
 import com.mediawave.downloader.data.model.DownloadRecord
 import com.mediawave.downloader.data.model.DownloadStatus
 import com.mediawave.downloader.data.repository.DownloadRepository

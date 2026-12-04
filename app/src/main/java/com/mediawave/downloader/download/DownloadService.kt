@@ -14,6 +14,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.mediawave.downloader.MainActivity
 import com.mediawave.downloader.R
 import com.mediawave.downloader.data.model.DownloadQuality
+import com.mediawave.downloader.data.model.DownloadRequest
 import com.mediawave.downloader.data.model.DownloadRecord
 import com.mediawave.downloader.data.model.DownloadStatus
 import com.mediawave.downloader.data.repository.DownloadRepository
@@ -159,7 +160,7 @@ class DownloadService : Service() {
 
                 downloadManager.startDownload(
                     url = url,
-                    quality = quality,
+                    request = DownloadRequest(quality = quality, formatLabel = quality.label),
                     cookieProfile = activeCookie,
                     onProgress = { download ->
                         val progressInt = (download.progress * 100).toInt()

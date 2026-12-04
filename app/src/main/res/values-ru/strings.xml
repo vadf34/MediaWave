@@ -176,4 +176,12 @@
     <string name="account">аккаунт</string>
     <string name="site_name_hint">напр. Dailymotion</string>
     <string name="domain_hint">dailymotion.com</string>
+    <string name="fetching_formats">Получаем доступные форматы…</string>
+    <string name="quick_presets">Быстрые пресеты</string>
+    <string name="available_formats">Доступные форматы</string>
+    <string name="audio_formats">Аудио форматы</string>
+    <string name="download_subtitles">Скачивать субтитры</string>
+    <string name="download_subtitles_desc">Сохранять или встраивать субтитры, если они доступны</string>
+    <string name="embed_subtitles">Встроить в видео</string>
+    <string name="format_selected">Выбранный формат</string>
 </resources>

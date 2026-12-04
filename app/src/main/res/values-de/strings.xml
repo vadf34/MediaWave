@@ -66,4 +66,12 @@
     <string name="cookie_none_added">Keine Cookie-Profile vorhanden</string>
     <string name="cookie_none_added_desc">Tippe auf Verwalten, um ein Profil hinzuzufügen</string>
     <string name="cookie_manage">Profile verwalten</string>
+    <string name="fetching_formats">Fetching available formats…</string>
+    <string name="quick_presets">Quick presets</string>
+    <string name="available_formats">Available formats</string>
+    <string name="audio_formats">Audio formats</string>
+    <string name="download_subtitles">Download subtitles</string>
+    <string name="download_subtitles_desc">Save or embed subtitles when available</string>
+    <string name="embed_subtitles">Embed into video</string>
+    <string name="format_selected">Selected format</string>
 </resources>

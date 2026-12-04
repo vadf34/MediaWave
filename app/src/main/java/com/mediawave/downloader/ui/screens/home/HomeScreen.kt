@@ -31,6 +31,9 @@ import com.mediawave.downloader.R
 import com.mediawave.downloader.data.model.ActiveDownload
 import com.mediawave.downloader.data.model.CookieProfile
 import com.mediawave.downloader.data.model.DownloadQuality
+import com.mediawave.downloader.data.model.SubtitleOption
+import com.mediawave.downloader.data.model.VideoFormat
+import com.mediawave.downloader.data.model.VideoInfo
 import com.mediawave.downloader.ui.theme.*
 import com.mediawave.downloader.data.repository.DownloadRepository
 
@@ -163,7 +166,11 @@ fun HomeScreen(
 
     if (uiState.showQualityDialog) {
         QualityPickerDialog(
-            onQualitySelected = viewModel::startDownload,
+            uiState = uiState,
+            onQualitySelected = { q, f -> viewModel.selectFormat(f); viewModel.startDownload(q, f) },
+            onSubtitlesEnabled = viewModel::setSubtitlesEnabled,
+            onToggleSubtitleLang = viewModel::toggleSubtitleLang,
+            onEmbedSubtitles = viewModel::setEmbedSubtitles,
             onDismiss = viewModel::dismissQualityDialog,
         )
     }
@@ -565,18 +572,119 @@ private fun InfoRow() {
 
 @Composable
 private fun QualityPickerDialog(
-    onQualitySelected: (DownloadQuality) -> Unit,
+    uiState: HomeUiState,
+    onQualitySelected: (DownloadQuality, String?) -> Unit,
+    onSubtitlesEnabled: (Boolean) -> Unit,
+    onToggleSubtitleLang: (String) -> Unit,
+    onEmbedSubtitles: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(stringResource(R.string.select_quality), fontWeight = FontWeight.Bold)
-        },
+        title = { Text(stringResource(R.string.select_quality), fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (uiState.isFetchingFormats) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Accent)
+                        Text(stringResource(R.string.fetching_formats), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+
+                uiState.videoInfo?.let { info ->
+                    Text(info.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                    Text(
+                        listOfNotNull(info.uploader.takeIf { it.isNotBlank() && it != "Unknown" }, info.extractor.takeIf { it.isNotBlank() && it != "Unknown" }).joinToString(" • "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                Text(stringResource(R.string.quick_presets), style = MaterialTheme.typography.labelLarge, color = Accent)
                 DownloadQuality.entries.forEach { quality ->
-                    QualityOption(quality = quality, onClick = { onQualitySelected(quality) })
+                    val selected = uiState.selectedFormatId == null && !uiState.isFetchingFormats && false
+                    QualityOption(
+                        quality = quality,
+                        selected = uiState.selectedFormatId == null && quality == DownloadQuality.HD && uiState.videoInfo == null,
+                        onClick = { onQualitySelected(quality, null) },
+                    )
+                }
+
+                val formats = uiState.videoInfo?.formats.orEmpty()
+                if (formats.isNotEmpty()) {
+                    Text(stringResource(R.string.available_formats), style = MaterialTheme.typography.labelLarge, color = Accent)
+                    val videoFormats = formats.filter { !it.isAudioOnly }.take(12)
+                    val audioFormats = formats.filter { it.isAudioOnly }.take(6)
+                    videoFormats.forEach { fmt ->
+                        FormatOption(
+                            format = fmt,
+                            selected = uiState.selectedFormatId == fmt.formatId,
+                            onClick = { onQualitySelected(DownloadQuality.HD, fmt.formatId) },
+                        )
+                    }
+                    if (audioFormats.isNotEmpty()) {
+                        Text(stringResource(R.string.audio_formats), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        audioFormats.forEach { fmt ->
+                            FormatOption(
+                                format = fmt,
+                                selected = uiState.selectedFormatId == fmt.formatId,
+                                onClick = { onQualitySelected(DownloadQuality.AUDIO_ONLY, fmt.formatId) },
+                            )
+                        }
+                    }
+                }
+
+                val subtitles = uiState.videoInfo?.subtitles.orEmpty()
+                if (subtitles.isNotEmpty()) {
+                    HorizontalDivider()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.download_subtitles), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.download_subtitles_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(checked = uiState.subtitlesEnabled, onCheckedChange = onSubtitlesEnabled)
+                    }
+
+                    AnimatedVisibility(visible = uiState.subtitlesEnabled) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(stringResource(R.string.embed_subtitles), style = MaterialTheme.typography.bodySmall)
+                                Switch(checked = uiState.embedSubtitles, onCheckedChange = onEmbedSubtitles)
+                            }
+                            subtitles.take(20).forEach { sub ->
+                                val checked = sub.lang in uiState.selectedSubtitleLangs
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { onToggleSubtitleLang(sub.lang) }
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Checkbox(checked = checked, onCheckedChange = { onToggleSubtitleLang(sub.lang) })
+                                    Text(sub.name, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -590,7 +698,7 @@ private fun QualityPickerDialog(
 }
 
 @Composable
-private fun QualityOption(quality: DownloadQuality, onClick: () -> Unit) {
+private fun QualityOption(quality: DownloadQuality, selected: Boolean = false, onClick: () -> Unit) {
     val icon = when (quality) {
         DownloadQuality.HD -> Icons.Outlined.Hd
         DownloadQuality.SD -> Icons.Outlined.Sd
@@ -598,9 +706,10 @@ private fun QualityOption(quality: DownloadQuality, onClick: () -> Unit) {
     }
     Surface(
         onClick = onClick,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        color = if (selected) Accent.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth(),
+        border = if (selected) BorderStroke(1.dp, Accent.copy(alpha = 0.5f)) else null,
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
@@ -619,4 +728,55 @@ private fun QualityOption(quality: DownloadQuality, onClick: () -> Unit) {
             )
         }
     }
+}
+
+@Composable
+private fun FormatOption(format: VideoFormat, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        color = if (selected) Accent.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth(),
+        border = if (selected) BorderStroke(1.dp, Accent.copy(alpha = 0.45f)) else null,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                if (format.isAudioOnly) Icons.Outlined.AudioFile else Icons.Outlined.VideoFile,
+                contentDescription = null,
+                tint = if (selected) Accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    buildString {
+                        append(format.resolution)
+                        if (format.ext.isNotBlank()) append(" • ${format.ext.uppercase()}")
+                        if (format.note.isNotBlank() && !format.note.equals(format.resolution, true)) append(" • ${format.note}")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                )
+                val detail = buildList {
+                    format.fps?.let { append("${it.toInt()}fps") }
+                    format.filesize?.let { append(formatBytes(it)) }
+                    if (format.isAudioOnly) format.acodec.takeIf { it != "none" }?.let { append(it) }
+                    else format.vcodec.takeIf { it != "none" }?.let { append(it.substringBefore('.')) }
+                }.joinToString(" · ")
+                if (detail.isNotBlank()) {
+                    Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (selected) Icon(Icons.Filled.CheckCircle, null, tint = Accent, modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes <= 0) return ""
+    val mb = bytes / 1024.0 / 1024.0
+    return if (mb >= 1024) "%.1f GB".format(mb / 1024.0) else "%.0f MB".format(mb)
 }

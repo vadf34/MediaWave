@@ -49,6 +49,15 @@ data class VideoFormat(
     val acodec: String,
     val fps: Double?,
     val tbr: Double?,
+    val note: String = "",
+    val isAudioOnly: Boolean = false,
+)
+
+@Serializable
+data class SubtitleOption(
+    val lang: String,
+    val name: String,
+    val isAuto: Boolean = false,
 )
 
 data class VideoInfo(
@@ -58,6 +67,7 @@ data class VideoInfo(
     val thumbnail: String,
     val url: String,
     val formats: List<VideoFormat>,
+    val subtitles: List<SubtitleOption> = emptyList(),
     val extractor: String,
 )
 
@@ -65,6 +75,19 @@ enum class DownloadQuality(val label: String, val ytdlpFormat: String) {
     HD("HD (Best)", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best"),
     SD("Standard", "bestvideo[height<=480][ext=mp4]+bestaudio[ext=m4a]/best[height<=480]/best"),
     AUDIO_ONLY("Audio Only (MP3)", "bestaudio/best"),
+}
+
+@Serializable
+data class DownloadRequest(
+    val quality: DownloadQuality = DownloadQuality.HD,
+    val formatId: String? = null,
+    val formatLabel: String? = null,
+    val subtitlesEnabled: Boolean = false,
+    val subtitleLangs: List<String> = emptyList(),
+    val embedSubtitles: Boolean = true,
+) {
+    val isCustomFormat: Boolean get() = !formatId.isNullOrBlank()
+    val displayLabel: String get() = formatLabel ?: quality.label
 }
 
 data class ActiveDownload(

@@ -66,4 +66,12 @@
     <string name="cookie_none_added">尚无 Cookie 配置</string>
     <string name="cookie_none_added_desc">点击管理以添加配置</string>
     <string name="cookie_manage">管理配置</string>
+    <string name="fetching_formats">Fetching available formats…</string>
+    <string name="quick_presets">Quick presets</string>
+    <string name="available_formats">Available formats</string>
+    <string name="audio_formats">Audio formats</string>
+    <string name="download_subtitles">Download subtitles</string>
+    <string name="download_subtitles_desc">Save or embed subtitles when available</string>
+    <string name="embed_subtitles">Embed into video</string>
+    <string name="format_selected">Selected format</string>
 </resources>

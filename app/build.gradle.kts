@@ -16,8 +16,8 @@ android {
         applicationId = "com.mediawave.downloader"
         minSdk = 29
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.1.0"
+        versionCode = 4
+        versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -25,9 +25,24 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            val ks = System.getenv("MW_KEYSTORE")
+            if (!ks.isNullOrBlank()) {
+                storeFile = file(ks)
+                storePassword = System.getenv("MW_STORE_PASS")
+                keyAlias = System.getenv("MW_KEY_ALIAS")
+                keyPassword = System.getenv("MW_KEY_PASS")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            //signingConfig = signingConfigs.getByName("release")
+            val ks = System.getenv("MW_KEYSTORE")
+            if (!ks.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true 
             isShrinkResources = true 
             proguardFiles(
