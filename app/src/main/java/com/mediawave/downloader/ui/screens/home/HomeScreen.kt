@@ -761,10 +761,10 @@ private fun FormatOption(format: VideoFormat, selected: Boolean, onClick: () -> 
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 )
                 val detail = buildList {
-                    format.fps?.let { append("${it.toInt()}fps") }
-                    format.filesize?.let { append(formatBytes(it)) }
-                    if (format.isAudioOnly) format.acodec.takeIf { it != "none" }?.let { append(it) }
-                    else format.vcodec.takeIf { it != "none" }?.let { append(it.substringBefore('.')) }
+                    format.fps?.let { add("${it.toInt()}fps") }
+                    format.filesize?.let { add(formatBytes(it)) }
+                    if (format.isAudioOnly) format.acodec.takeIf { it != "none" }?.let { add(it) }
+                    else format.vcodec.takeIf { it != "none" }?.let { add(it.substringBefore('.')) }
                 }.joinToString(" · ")
                 if (detail.isNotBlank()) {
                     Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
